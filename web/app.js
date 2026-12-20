@@ -67,7 +67,7 @@ function render(data) {
     const worst = r.worst_slot ? `<p class="delta"><b>Worst slot:</b> ${esc(fmtSlot(r.worst_slot.slot))} · <b>${esc(r.worst_slot.decision)}</b> · median ${r.worst_slot.pm25.median.toFixed(0)} µg/m³</p>` : "";
     li.innerHTML = `<div class="r1"><span class="rank">${r.rank}</span><span><span class="gname">${esc(r.ground_name)}</span><br><span class="slot">Latest forecast slot: ${esc(fmtSlot(r.slot))} &middot; ${esc(r.category)}</span></span>
       <span class="chips"><span class="chip ${cls}">${esc(r.decision)}</span></span></div>
-      <div class="num">${r.pm25.median.toFixed(0)} <small>estimated PM2.5 median (?g/m?); 80% range ${r.pm25.p10.toFixed(0)} to ${r.pm25.p90.toFixed(0)}</small></div>
+      <div class="num">${r.pm25.median.toFixed(0)} <small>estimated PM2.5 median (µg/m³); 80% range ${r.pm25.p10.toFixed(0)} to ${r.pm25.p90.toFixed(0)}</small></div>
       ${rangeBar(r.pm25)}<p class="sent">${esc(r.sentence)}</p>${worst}${delta}
       <button class="hide" aria-pressed="${hid}" data-g="${esc(r.ground_id)}">${hid ? "Showing without the nearest station" : "Hide the nearest station"}</button>`;
     li.addEventListener("mouseenter", () => focusGround(r.ground_id, true));
@@ -97,7 +97,7 @@ function drawMap(data) {
   for (const s of data.stations) {
     const c = L.circleMarker([s.lat, s.lon], { radius: 8, color: s.hidden ? "#16201a" : "#ffffff", weight: s.hidden ? 2 : 1.5, dashArray: s.hidden ? "3 3" : null,
       fillColor: s.colour, fillOpacity: s.hidden ? 0.05 : s.freshness });
-    c.bindPopup(`<b>${esc(s.name)}</b><br>${s.value == null ? "no recent reading" : `${s.value} ug/m3 (${esc(s.category)})<br>reported ${esc(s.reported)}`}${s.hidden ? "<br>hidden from the estimate" : ""}`);
+    c.bindPopup(`<b>${esc(s.name)}</b><br>${s.value == null ? "no recent reading" : `${s.value} µg/m³ (${esc(s.category)})<br>reported ${esc(s.reported)}`}${s.hidden ? "<br>hidden from the estimate" : ""}`);
     c.addTo(state.layers); pts.push([s.lat, s.lon]);
   }
   for (const g of data.grounds) {
@@ -106,7 +106,7 @@ function drawMap(data) {
     const icon = L.divIcon({ className: "", html: `<div class="sq" style="background:${col}">${esc(b ? b.rank : "-")}</div>`, iconSize: [22, 22] });
     const mk = L.marker([g.lat, g.lon], { icon, title: g.name }).addTo(state.layers);
     const route=`https://www.google.com/maps/dir/?api=1&destination=${g.lat},${g.lon}`;
-    mk.bindPopup(`<b>${esc(g.name)}</b>${b ? `<br>Latest forecast slot: ${esc(b.slot.name)} ${esc(b.slot.date)}<br><strong>${esc(b.decision)} · estimated PM2.5 median ${b.pm25.median.toFixed(0)} ?g/m?</strong>` : ""}<br><a href="${route}" target="_blank" rel="noopener">Directions</a>`);
+    mk.bindPopup(`<b>${esc(g.name)}</b>${b ? `<br>Latest forecast slot: ${esc(b.slot.name)} ${esc(b.slot.date)}<br><strong>${esc(b.decision)} · estimated PM2.5 median ${b.pm25.median.toFixed(0)} µg/m³</strong>` : ""}<br><a href="${route}" target="_blank" rel="noopener">Directions</a>`);
     mk.on("click", () => openGround(g, b));
     pts.push([g.lat, g.lon]);
   }
@@ -148,7 +148,7 @@ function openGround(g, best) {
   else {
     const nearest=(state.data?.stations||[]).filter(s=>s.value!=null).map(s=>({...s,distance:distanceKm(g.lat,g.lon,s.lat,s.lon)})).sort((a,b)=>a.distance-b.distance)[0];
     verdict.className="ground-verdict";
-    verdict.textContent=nearest?`No model verdict for this location · nearest live monitor: ${nearest.name}, ${nearest.value} ?g/m? · ${nearest.distance.toFixed(1)} km away · reported ${nearest.reported}`:"No model verdict or recent monitor reading available for this location.";
+    verdict.textContent=nearest?`No model verdict for this location · nearest live monitor: ${nearest.name}, ${nearest.value} µg/m³ · ${nearest.distance.toFixed(1)} km away · reported ${nearest.reported}`:"No model verdict or recent monitor reading available for this location.";
   }
   state.scene.weather=null; state.scene.ground=g; state.scene.pm=best?.pm25?.median ?? null;
   launch3D(g,null,state.scene.pm,0);
@@ -217,15 +217,15 @@ async function loadBacktest() {
   const cov = (o.coverage * 100).toFixed(0);
   $("#bt-intro").innerHTML = `${bt.synthetic ? "<p><b>These numbers come from SYNTHETIC test data.</b></p>" : ""}
     <p>Past station readings were used to check how close the estimates came on other stations and later dates (${esc(n.test_from)} onward; ${n.n_rows} readings across ${n.n_heldout_stations} stations).
-    Average error was <b>${o.model.toFixed(1)} ug/m3</b> for this estimate, <b>${o.nearest.toFixed(1)} ug/m3</b> for the nearest monitor, and <b>${o.idw.toFixed(1)} ug/m3</b> for a distance-based estimate.</p>
-    <p>When the nearest reading was more than ${g.distance_km} km away, average error was ${g.model_mae.toFixed(1)} ug/m3 for this estimate and ${g.nearest_mae.toFixed(1)} ug/m3 for the nearest monitor. The estimate ${g.passed ? "was more accurate in this test" : "was not more accurate in this test"}. Its 80% range covered the recorded reading in ${cov}% of cases.</p>
+    Average error was <b>${o.model.toFixed(1)} µg/m³</b> for this estimate, <b>${o.nearest.toFixed(1)} µg/m³</b> for the nearest monitor, and <b>${o.idw.toFixed(1)} µg/m³</b> for a distance-based estimate.</p>
+    <p>When the nearest reading was more than ${g.distance_km} km away, average error was ${g.model_mae.toFixed(1)} µg/m³ for this estimate and ${g.nearest_mae.toFixed(1)} µg/m³ for the nearest monitor. The estimate ${g.passed ? "was more accurate in this test" : "was not more accurate in this test"}. Its 80% range covered the recorded reading in ${cov}% of cases.</p>
     <p>These checks compare monitor readings; there are no reference sensors at the practice grounds.</p>`;
   const ser = [{ key: "model", label: "This estimate", colour: "#2e5a3a" }, { key: "nearest", label: "Nearest monitor", colour: "#a3241b" },
     { key: "idw", label: "Distance-based estimate", colour: "#a86a00" }, { key: "persist_hod", label: "Typical time-of-day pattern", colour: "#7d8a82" }];
-  $("#charts").innerHTML = groupedBars("Error by distance to the nearest reading (MAE, ug/m3)", bt.by_distance, ser, "")
-    + groupedBars("Error by age of the nearest reading (MAE, ug/m3)", bt.by_age, ser, "")
-    + groupedBars("Error by forecast horizon (MAE, ug/m3)", bt.by_horizon, ser, "")
-    + groupedBars("Interval width by distance (ug/m3, mean P10 to P90)", bt.by_distance, [{ key: "width", label: "Width", colour: "#16201a" }], "")
+  $("#charts").innerHTML = groupedBars("Error by distance to the nearest reading (MAE, µg/m³)", bt.by_distance, ser, "")
+    + groupedBars("Error by age of the nearest reading (MAE, µg/m³)", bt.by_age, ser, "")
+    + groupedBars("Error by forecast horizon (MAE, µg/m³)", bt.by_horizon, ser, "")
+    + groupedBars("Interval width by distance (µg/m³, mean P10 to P90)", bt.by_distance, [{ key: "width", label: "Width", colour: "#16201a" }], "")
     + groupedBars("Interval coverage by distance (target 0.80)", bt.by_distance, [{ key: "coverage", label: "Coverage", colour: "#2e5a3a" }], "%");
   $("#bt-notes").innerHTML = `<h3>What this check covers</h3><ul>
     <li>It tests how estimates change when nearby readings are older, farther away, or unavailable.</li>
