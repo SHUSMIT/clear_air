@@ -1,6 +1,6 @@
 # Clear Air Window
 
-Clear Air Window estimates air quality at outdoor locations when monitoring stations are sparse or report at different times. It compares nearby PM2.5 readings, their age and distance, weather, and historical patterns to rank practice locations and time slots.
+Clear Air Window estimates air quality at outdoor locations when monitoring stations are sparse or report at different times. It compares nearby PM2.5 readings, their age and distance, weather, and historical patterns to rank practice location and time slots.
 
 The current live service covers Delhi NCR. The demo is framed around choosing a ground and practice time, while the same approach can support campuses, parks, school grounds, and outdoor events in other areas when suitable monitor data is available. It has not been validated outside Delhi NCR.
 
