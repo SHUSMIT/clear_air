@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clear Air Window</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><h1>Clear Air Window</h1><p>Find a practice window across nearby grounds and parks.</p></div>
+  <div class="badges"><span id="mode" class="badge mode">loading</span></div>
+</header>
+<div id="synthetic" class="banner" hidden>SYNTHETIC TEST DATA - stations, readings and results on this page are generated, not real air quality.</div>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="pick" id="tab-pick">Pick a slot</button>
+  <button role="tab" aria-selected="false" data-tab="honest" id="tab-honest">Past checks</button>
+</nav>
+
+<main id="pick" class="tabpane">
+  <section class="controls" aria-label="Controls">
+    <label>Replay moment
+      <select id="moment"></select></label>
+    <label>Or any hour
+      <input id="asof" type="datetime-local" step="3600"></label>
+    <label>Session length
+      <select id="minutes"></select></label>
+    <button id="go" class="primary">Update</button>
+  </section>
+  <p id="advice" class="advice" aria-live="polite"></p>
+  <section class="facility-tools" aria-label="Location finder">
+    <label>Find a location <input id="facility-search" type="search" placeholder="Search name or area"></label>
+    <label>Show <select id="facility-kind"><option value="all">All locations</option><option value="cricket">Cricket grounds</option><option value="playground">Parks and playgrounds</option><option value="verified">Recommended locations</option></select></label>
+    <span id="facility-count" aria-live="polite"></span>
+    <ol id="facility-list" class="facility-list"></ol>
+  </section>
+  <div class="split">
+    <div id="map" role="img" aria-label="Map of grounds and stations"></div>
+    <ol id="rows" class="rows"></ol>
+  </div>
+  <p class="legend"><span class="sw" style="background:#00a651"></span>Good <span class="sw" style="background:#8cc63f"></span>Satisfactory <span class="sw" style="background:#f2c200"></span>Moderate <span class="sw" style="background:#f08a00"></span>Poor <span class="sw" style="background:#d7261e"></span>Very poor <span class="sw" style="background:#7e0023"></span>Severe &nbsp; Circles are stations (fainter = older reading, dashed = hidden). Squares are grounds, coloured by their best slot.</p>
+</main>
+
+<dialog id="ground-view" aria-labelledby="ground-title">
+  <div class="scene-head"><div><h2 id="ground-title">Ground view</h2><p id="ground-weather">Loading local weather…</p></div><button id="scene-close" type="button" aria-label="Close ground view">Close</button></div>
+  <p id="ground-verdict" class="ground-verdict" aria-live="polite"></p>
+  <div id="ground-scene" aria-label="Rotatable 3D ground view"><canvas id="ground-renderer"></canvas><canvas id="ground-fallback" hidden></canvas></div>
+</dialog>
+
+<main id="honest" class="tabpane" hidden>
+  <div id="bt-intro"></div>
+  <div class="charts" id="charts"></div>
+  <div id="bt-notes"></div>
+</main>
+
+<footer>
+  <p>PM2.5 in µg/m³ · range shows the forecast spread.</p>
+  <p>Air quality: OpenAQ (CPCB monitors). Weather: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (CC BY 4.0). Map: &copy; OpenStreetMap contributors.</p>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module" src="scene3d.js"></script>
+</body>
+</html>

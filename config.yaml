@@ -1,0 +1,108 @@
+# Clear Air Window - one place for every tunable. Seeds, windows, thresholds, slots.
+seed: 42
+timezone: Asia/Kolkata
+
+region:
+  # min_lon, min_lat, max_lon, max_lat - Delhi NCR (Delhi, Gurugram, Noida, Greater Noida, Faridabad, Ghaziabad)
+  bbox: [76.80, 28.20, 77.70, 29.00]
+  parameter_id: 2          # PM2.5 in OpenAQ
+  monitors_only: true      # regulatory monitors only (drops locations explicitly marked isMonitor=false)
+
+window:
+  start: "2025-10-01"      # two smog seasons
+  end: null                # null = latest available
+
+stations:
+  max_last_age_days: 30    # drop stations silent for longer than this at pull time
+  min_history_days: 60     # drop stations with less history inside the window
+
+cleaning:
+  max_value: 1000
+  flat_run_hours: 6
+  spike_jump: 400
+  spike_neighbour_count: 5
+  min_quarter_fraction: 0.75   # 3 of 4 readings when the source is 15-minute data
+  min_pm25: 0                  # values <= this are dropped
+
+splits:
+  train_end: "2026-11-20"      # issue times before this are training
+  val_end: "2026-12-03"        # validation until here, test afterwards
+  holdout_station_fraction: 0.2
+
+features:
+  k: 6                         # nearest neighbours kept per row
+  max_age_h: 72                # evidence older than this is treated as missing
+  horizon_max: 36
+  issue_step_h: 3              # about one issue time per this many hours per station
+  horizons_per_issue: 4
+  trend_mask_prob: 0.25        # randomly hide the 3 h trend so live mode (no trend) is in distribution
+  # [low_h, high_h, probability] - extra reporting delay added on top of real gaps
+  staleness_delay: [[0, 1, 0.60], [1, 3, 0.25], [3, 12, 0.10], [12, 48, 0.05]]
+  # how many of the nearest stations to remove from the evidence, with probabilities (no station next door cases)
+  hide_nearest: [[0, 0.70], [1, 0.20], [2, 0.10]]
+  use_blh: true                # boundary layer height, dropped automatically if the weather data has none
+
+model:
+  n_estimators: 800
+  learning_rate: 0.05
+  num_leaves: 31
+  min_child_samples: 50
+  feature_fraction: 0.8
+  bagging_fraction: 0.8
+  bagging_freq: 1
+  lgbm_lambda_l1: 0.1
+  lgbm_lambda_l2: 5.0
+  lgbm_min_split_gain: 0.0
+  xgb_max_depth: 6
+  xgb_min_child_weight: 10.0
+  xgb_reg_alpha: 0.1
+  xgb_reg_lambda: 5.0
+  xgb_gamma: 0.0
+  cat_depth: 6
+  cat_l2_leaf_reg: 5.0
+  cat_random_strength: 1.0
+  ensemble_weight_step: 0.05
+  early_stopping_rounds: 50
+  num_threads: 0               # 0 = all cores
+  target_coverage: 0.80
+  # product rule: the learned estimator is used only if it beats the nearest station on MAE beyond this distance
+  gate_distance_km: 5
+  gate_min_rows: 200
+
+weather:
+  hourly: [temperature_2m, relative_humidity_2m, wind_speed_10m, wind_direction_10m, precipitation]
+  blh_source: historical_forecast   # historical_forecast | archive | none   (ERA5 archive has no boundary layer height)
+  batch_points: 10
+  chunk_days: 120
+  sleep_s: 1.0
+
+slots:
+  - {name: morning,   start: "06:30", minutes: 120}
+  - {name: afternoon, start: "15:30", minutes: 120}
+practice_minutes_options: [90, 120, 150]
+
+# Playability categories follow Indian PM2.5 concentration bands.
+policy:
+  go_median: 90
+  caution_median: 120
+  visibility_downgrade_m: 500
+
+confidence:
+  high_dist_km: 3
+  high_age_h: 2
+  low_dist_km: 10
+  low_age_h: 6
+  low_width: 60
+  low_width_rel: 0        # 0 = absolute width only (the spec). e.g. 0.35 makes the limit max(60, 35% of the median)
+
+grounds:
+  file: data/snapshot/grounds.csv
+  ids: []                      # empty = every row with active == 1
+
+openaq:
+  rate_min_interval_s: 1.85    # stays under both 60/minute and 2,000/hour free-key limits
+  page_limit: 1000
+
+live:
+  dynamodb_table_env: CAW_LIVE_TABLE
+  max_evidence_age_h: 72

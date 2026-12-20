@@ -1,0 +1,12 @@
+{
+  "data_from": "2025-10-01 01:00:00",
+  "data_to": "2026-12-19 17:00:00",
+  "moments_check": {
+    "high_rows": 2,
+    "low_rows": 108,
+    "ok": true
+  },
+  "n_stations": 59,
+  "note": "OpenAQ (CPCB monitors) and Open-Meteo; see README for licences",
+  "source": "openaq"
+}

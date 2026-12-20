@@ -1,0 +1,12 @@
+{
+  "above_max": 1535,
+  "duplicate_hours_across_sources": 1373,
+  "flat_line": 603,
+  "input_rows": 1869901,
+  "non_positive": 7202,
+  "null_value": 0,
+  "output_rows": 472127,
+  "spike": 73,
+  "sub_hourly_incomplete_hours": 58327,
+  "wrong_units": 0
+}

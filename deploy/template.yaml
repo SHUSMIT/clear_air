@@ -1,0 +1,198 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Clear Air Window - static UI and recommendation API on a Lambda Function URL, live ingest (EventBridge, Step Functions, DynamoDB), private snapshot in S3.
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: "*"
+    Description: CORS origin for the Function URL; same-origin UI calls work with the default wildcard
+  OpenAQKeyParam:
+    Type: String
+    Default: /clear-air-window/openaq-key
+    Description: SSM SecureString holding the OpenAQ key (deploy/deploy.sh creates it)
+  ContainerImageUri:
+    Type: String
+    Description: One ECR image containing both the dashboard API and scheduled ingest handlers
+  EnableIngest:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Turns the 5 minute live-ingest schedule on
+
+Conditions:
+  IngestOn: !Equals [!Ref EnableIngest, "true"]
+
+Globals:
+  Function:
+    Architectures: [x86_64]
+
+Resources:
+  SnapshotBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      Tags:
+        - Key: Project
+          Value: clear-air-window
+        - Key: ManagedBy
+          Value: AWS-SAM
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  LiveTable:
+    Condition: IngestOn
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: location_id
+          AttributeType: N
+      KeySchema:
+        - AttributeName: location_id
+          KeyType: HASH
+      Tags:
+        - Key: Project
+          Value: clear-air-window
+        - Key: ManagedBy
+          Value: AWS-SAM
+
+  RecommendFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      ImageUri: !Ref ContainerImageUri
+      MemorySize: 1536
+      Timeout: 30
+      ReservedConcurrentExecutions: 2
+      Tags:
+        Project: clear-air-window
+        ManagedBy: AWS-SAM
+      Environment:
+        Variables:
+          CAW_SNAPSHOT_S3: !Sub "s3://${SnapshotBucket}/snapshot"
+          CAW_CACHE_DIR: /tmp/caw_cache
+          CAW_LIVE_TABLE: !If [IngestOn, !Ref LiveTable, !Ref "AWS::NoValue"]
+          CAW_INFERENCE_ONLY: "1"
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref SnapshotBucket
+        - !If
+          - IngestOn
+          - DynamoDBReadPolicy:
+              TableName: !Ref LiveTable
+          - !Ref "AWS::NoValue"
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins: [!Ref AllowedOrigin]
+          AllowMethods: [GET]
+          AllowHeaders: [content-type]
+
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    Condition: IngestOn
+    Properties:
+      PackageType: Image
+      ImageUri: !Ref ContainerImageUri
+      ImageConfig:
+        Command: [handler.ingest_handler]
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: 1
+      Tags:
+        Project: clear-air-window
+        ManagedBy: AWS-SAM
+      Environment:
+        Variables:
+          CAW_SNAPSHOT_S3: !Sub "s3://${SnapshotBucket}/snapshot"
+          CAW_CACHE_DIR: /tmp/caw_cache
+          CAW_LIVE_TABLE: !Ref LiveTable
+          CAW_OPENAQ_KEY_PARAM: !Ref OpenAQKeyParam
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref SnapshotBucket
+        - DynamoDBWritePolicy:
+            TableName: !Ref LiveTable
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${OpenAQKeyParam}"
+
+  IngestStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Condition: IngestOn
+    Properties:
+      Type: STANDARD
+      Tags:
+        Project: clear-air-window
+        ManagedBy: AWS-SAM
+      DefinitionSubstitutions:
+        IngestArn: !GetAtt IngestFunction.Arn
+      Definition:
+        Comment: Fetch, validate and write the latest PM2.5 per station
+        StartAt: Fetch
+        States:
+          Fetch:
+            Type: Task
+            Resource: arn:aws:states:::lambda:invoke
+            Parameters:
+              FunctionName: ${IngestArn}
+              Payload:
+                action: fetch
+            ResultSelector:
+              items.$: $.Payload.items
+              n_fetched.$: $.Payload.n_fetched
+              n_valid.$: $.Payload.n_valid
+              n_dropped.$: $.Payload.n_dropped
+            Retry:
+              - ErrorEquals: [States.TaskFailed]
+                IntervalSeconds: 20
+                MaxAttempts: 2
+                BackoffRate: 2
+            Next: Enough
+          Enough:
+            Type: Choice
+            Choices:
+              - Variable: $.n_valid
+                NumericGreaterThan: 0
+                Next: Write
+            Default: NothingToWrite
+          Write:
+            Type: Task
+            Resource: arn:aws:states:::lambda:invoke
+            Parameters:
+              FunctionName: ${IngestArn}
+              Payload:
+                action: write
+                items.$: $.items
+            ResultSelector:
+              n_written.$: $.Payload.n_written
+            End: true
+          NothingToWrite:
+            Type: Fail
+            Error: NoValidReadings
+            Cause: OpenAQ returned no usable readings
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref IngestFunction
+      Events:
+        Every5Min:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+            Enabled: !If [IngestOn, true, false]
+
+Outputs:
+  FunctionUrl:
+    Value: !GetAtt RecommendFunctionUrl.FunctionUrl
+  SnapshotBucketName:
+    Value: !Ref SnapshotBucket
+  LiveTableName:
+    Condition: IngestOn
+    Value: !Ref LiveTable
+  StateMachineArn:
+    Condition: IngestOn
+    Value: !Ref IngestStateMachine

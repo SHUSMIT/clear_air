@@ -1,0 +1,97 @@
+{
+  "data_from": "2025-10-01 01:00:00",
+  "data_to": "2026-12-19 17:00:00",
+  "files": {
+    "backtest.json": {
+      "bytes": 7368,
+      "sha256_16": "7640e10b936bc44f"
+    },
+    "clean_log.json": {
+      "bytes": 264,
+      "sha256_16": "55252a35a394f5c2"
+    },
+    "daily.parquet": {
+      "bytes": 156775,
+      "sha256_16": "d7a6f213f138f49f"
+    },
+    "grounds.csv": {
+      "bytes": 3091,
+      "sha256_16": "0ac174571300abdc"
+    },
+    "grounds_report.md": {
+      "bytes": 2379,
+      "sha256_16": "e879d02f8a3149d0"
+    },
+    "hourly_pm25.parquet": {
+      "bytes": 1215621,
+      "sha256_16": "b5e477fb52998911"
+    },
+    "model_catboost_q10.cbm": {
+      "bytes": 101600,
+      "sha256_16": "7eadfdf4e8466874"
+    },
+    "model_catboost_q50.cbm": {
+      "bytes": 108640,
+      "sha256_16": "debe7289b8533a86"
+    },
+    "model_catboost_q90.cbm": {
+      "bytes": 131120,
+      "sha256_16": "61a7845bad045601"
+    },
+    "model_lgbm_q10.txt": {
+      "bytes": 705135,
+      "sha256_16": "c4dfe0d3f1b6dc4a"
+    },
+    "model_lgbm_q50.txt": {
+      "bytes": 297775,
+      "sha256_16": "dc4b4db000eb1041"
+    },
+    "model_lgbm_q90.txt": {
+      "bytes": 230322,
+      "sha256_16": "f3ec75e8c6090a95"
+    },
+    "model_meta.json": {
+      "bytes": 3660,
+      "sha256_16": "7d3f6e751ce77725"
+    },
+    "model_xgboost_q10.json": {
+      "bytes": 2506528,
+      "sha256_16": "7fe0586c3b50aa30"
+    },
+    "model_xgboost_q50.json": {
+      "bytes": 3694646,
+      "sha256_16": "0ebedb0430456945"
+    },
+    "model_xgboost_q90.json": {
+      "bytes": 3712197,
+      "sha256_16": "e9264d30597df6ba"
+    },
+    "moments.json": {
+      "bytes": 493,
+      "sha256_16": "054971685d82a1a1"
+    },
+    "snapshot_meta.json": {
+      "bytes": 287,
+      "sha256_16": "04d5997c4aca05a9"
+    },
+    "stations.parquet": {
+      "bytes": 8455,
+      "sha256_16": "1495eb06317b73a7"
+    },
+    "stations_report.json": {
+      "bytes": 121,
+      "sha256_16": "5812419e5b0793c7"
+    },
+    "weather.parquet": {
+      "bytes": 4964416,
+      "sha256_16": "6daf2f69b65d8243"
+    },
+    "weather_meta.json": {
+      "bytes": 63,
+      "sha256_16": "4612249d8591b5a0"
+    }
+  },
+  "n_stations": 59,
+  "note": "OpenAQ (CPCB monitors) and Open-Meteo; see README for licences",
+  "source": "openaq"
+}

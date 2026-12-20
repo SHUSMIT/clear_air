@@ -1,0 +1,20 @@
+[
+  {
+    "asof": "2026-12-05T06:00:00",
+    "id": "smog",
+    "label": "Smoggiest morning",
+    "why": "network-wide median PM2.5 about 154 ug/m3"
+  },
+  {
+    "asof": "2026-12-08T15:00:00",
+    "id": "gap",
+    "label": "A station next door went quiet",
+    "why": "a ground's nearest reading was 18 h old"
+  },
+  {
+    "asof": "2026-12-07T15:00:00",
+    "id": "mixed",
+    "label": "Near and far grounds side by side",
+    "why": "2 HIGH and 31 LOW confidence rows"
+  }
+]

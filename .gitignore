@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.tools/
+data/ui_check_*.png
+.venv/
+data/raw/
+data/cache/
+data/work/
+.aws-sam/
+deploy/out/
+*.egg-info/

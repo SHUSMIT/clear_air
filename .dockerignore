@@ -1,0 +1,15 @@
+.git/
+.aws-sam/
+.env
+.env.*
+data/
+tests/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.pdf
+*.png
+*.log
+README.md
+*.txt
+!requirements-lambda.txt
