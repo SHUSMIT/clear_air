@@ -146,4 +146,4 @@ Seed 42 is set in `config.yaml`; the same snapshot gives the same models and the
 
 ## AI tools used
 
-Claude (Anthropic) and OpenAI Codex were used to assist with implementation, testing, documentation, and review. Disclose any additional AI tools used by the team.
+ChatGPT assisted with coding, tests, documentation, and review.
