@@ -26,8 +26,25 @@ function rangeBar(p) {
 const fmtSlot = (s) => { const a = new Date(s.start), b = new Date(s.end); const t = (d) => d.toTimeString().slice(0, 5);
   return `${s.name} ${s.date.slice(5)}  ${t(a)}-${t(b)}`; };
 
+function latestGroundRows(rows) {
+  const grouped = new Map();
+  for (const row of rows) {
+    const group = grouped.get(row.ground_id) || [];
+    group.push(row);
+    grouped.set(row.ground_id, group);
+  }
+  const severity = { GO: 0, CAUTION: 1, "NO-GO": 2 };
+  return [...grouped.values()].map((group) => {
+    const latest = [...group].sort((a,b) => String(b.slot.start).localeCompare(String(a.slot.start)))[0];
+    const worst = [...group].sort((a,b) => (severity[b.decision]-severity[a.decision]) || (b.pm25.median-a.pm25.median) || String(b.slot.start).localeCompare(String(a.slot.start)))[0];
+    return { ...latest, worst_slot: worst === latest ? null : worst };
+  }).sort((a,b) => (severity[a.decision]-severity[b.decision]) || (a.pm25.median-b.pm25.median) || a.ground_name.localeCompare(b.ground_name))
+    .map((row,index) => ({...row,rank:index+1}));
+}
+
 function render(data) {
-  state.data = data;
+  const rows = latestGroundRows(data.rows || []);
+  state.data = { ...data, rows };
   state.shortlist = data.grounds || [];
   const m = data.mode || {};
   const badge = $("#mode");
@@ -35,29 +52,33 @@ function render(data) {
   badge.textContent = m.kind === "LIVE" ? `LIVE · feed checked ${feedAge || "time unknown"}` : (m.label || "");
   badge.className = "badge mode" + (m.kind === "LIVE" ? " live" : "");
   $("#synthetic").hidden = !m.synthetic;
-  $("#advice").textContent = data.advice || "";
+  const lead = rows[0];
+  $("#advice").textContent = lead
+    ? `Latest available window: ${lead.ground_name}, ${lead.slot.name} on ${lead.slot.date} · median ${lead.pm25.median.toFixed(0)} µg/m³ · ${lead.category} · ${lead.decision}.`
+    : (data.advice || "");
   const ol = $("#rows"); ol.innerHTML = "";
-  for (const r of data.rows) {
+  for (const r of rows) {
     const cls = DEC_CLASS[r.decision];
     const hid = state.hide.has(r.ground_id);
     const li = document.createElement("li");
     li.className = `row ${cls}`; li.dataset.ground = r.ground_id;
     const wh = r.without_hide;
     const delta = wh ? `<p class="delta">Without hiding: ${wh.median.toFixed(0)} (${wh.p10.toFixed(0)}–${wh.p90.toFixed(0)}), ${esc(wh.decision)}. Hiding moved the median by ${(r.pm25.median - wh.median >= 0 ? "+" : "") + (r.pm25.median - wh.median).toFixed(0)} and the interval width by ${((r.pm25.p90 - r.pm25.p10) - (wh.p90 - wh.p10) >= 0 ? "+" : "") + ((r.pm25.p90 - r.pm25.p10) - (wh.p90 - wh.p10)).toFixed(0)}.</p>` : "";
-    li.innerHTML = `<div class="r1"><span class="rank">${r.rank}</span><span><span class="gname">${esc(r.ground_name)}</span><br><span class="slot">${esc(fmtSlot(r.slot))} &middot; ${esc(r.category)}</span></span>
+    const worst = r.worst_slot ? `<p class="delta"><b>Worst slot:</b> ${esc(fmtSlot(r.worst_slot.slot))} · <b>${esc(r.worst_slot.decision)}</b> · median ${r.worst_slot.pm25.median.toFixed(0)} µg/m³</p>` : "";
+    li.innerHTML = `<div class="r1"><span class="rank">${r.rank}</span><span><span class="gname">${esc(r.ground_name)}</span><br><span class="slot">Latest: ${esc(fmtSlot(r.slot))} &middot; ${esc(r.category)}</span></span>
       <span class="chips"><span class="chip ${cls}">${esc(r.decision)}</span></span></div>
       <div class="num">${r.pm25.median.toFixed(0)} <small>ug/m3, 80% range ${r.pm25.p10.toFixed(0)} to ${r.pm25.p90.toFixed(0)}</small></div>
-      ${rangeBar(r.pm25)}<p class="sent">${esc(r.sentence)}</p>${delta}
+      ${rangeBar(r.pm25)}<p class="sent">${esc(r.sentence)}</p>${worst}${delta}
       <button class="hide" aria-pressed="${hid}" data-g="${esc(r.ground_id)}">${hid ? "Showing without the nearest station" : "Hide the nearest station"}</button>`;
     li.addEventListener("mouseenter", () => focusGround(r.ground_id, true));
     li.addEventListener("mouseleave", () => focusGround(r.ground_id, false));
     ol.appendChild(li);
   }
-  if (!data.rows.length) ol.innerHTML = "<li class='row'>No slot falls inside the forecast window for this time.</li>";
+  if (!rows.length) ol.innerHTML = "<li class='row'>No slot falls inside the forecast window for this time.</li>";
   ol.querySelectorAll("button.hide").forEach((b) => b.addEventListener("click", () => {
     const g = b.dataset.g; state.hide.has(g) ? state.hide.delete(g) : state.hide.add(g); load();
   }));
-  drawMap(data);
+  drawMap(state.data);
   filterFacilities();
 }
 
@@ -85,7 +106,7 @@ function drawMap(data) {
     const icon = L.divIcon({ className: "", html: `<div class="sq" style="background:${col}">${esc(b ? b.rank : "-")}</div>`, iconSize: [22, 22] });
     const mk = L.marker([g.lat, g.lon], { icon, title: g.name }).addTo(state.layers);
     const route=`https://www.google.com/maps/dir/?api=1&destination=${g.lat},${g.lon}`;
-    mk.bindPopup(`<b>${esc(g.name)}</b>${b ? `<br>Best slot: ${esc(b.slot.name)} ${esc(b.slot.date)}<br><strong>${esc(b.decision)} · ${b.pm25.median.toFixed(0)} µg/m³</strong>` : ""}<br><a href="${route}" target="_blank" rel="noopener">Directions</a>`);
+    mk.bindPopup(`<b>${esc(g.name)}</b>${b ? `<br>Latest slot: ${esc(b.slot.name)} ${esc(b.slot.date)}<br><strong>${esc(b.decision)} · ${b.pm25.median.toFixed(0)} µg/m³</strong>` : ""}<br><a href="${route}" target="_blank" rel="noopener">Directions</a>`);
     mk.on("click", () => openGround(g, b));
     pts.push([g.lat, g.lon]);
   }
