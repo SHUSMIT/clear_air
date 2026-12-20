@@ -10,6 +10,14 @@ The current live service covers Delhi NCR. The demo is framed around choosing a 
 
 ![Clear Air Window live dashboard with the Delhi NCR map and ranked locations](docs/images/dashboard-map.png)
 
+## Past checks
+
+The held-out comparison includes 4,832 readings across 12 stations. Mean absolute error is 42.9 µg/m³ for the estimate, 59.9 for the nearest monitor, and 54.5 for inverse-distance weighting. The 80% interval covered 77.3% of readings. These are monitor-to-monitor checks, not measurements at practice grounds.
+
+![Past checks summary with held-out error charts and interval coverage](docs/images/past-checks.png)
+
+## 3D ground view
+
 ![Rendered 3D ground view with the selected location's air verdict](docs/images/ground-view-3d.png)
 
 ## What it includes
@@ -20,8 +28,6 @@ The current live service covers Delhi NCR. The demo is framed around choosing a 
 - A map with zoom, full-screen view, and directions to mapped locations.
 - A rotatable 3D ground view that reflects forecast weather and the selected verdict.
 - Held-out station checks for estimate error and interval coverage.
-
-The estimates are for mapped locations, not measurements taken at the playing surface. Backtest comparisons are monitor-to-monitor checks. The current held-out test contains 4,832 readings: MAE is 42.9 µg/m³ for the estimate, 59.9 for the nearest monitor, and 54.5 for inverse-distance weighting. The 80% interval covered 77.3% of held-out readings.
 
 ## AWS deployment
 
