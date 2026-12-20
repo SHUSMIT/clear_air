@@ -3,7 +3,7 @@
 const BASE = (window.CAW_API_BASE || "").replace(/\/$/, "");
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const state = { meta: null, hide: new Set(), map: null, layers: null, data: null, btLoaded: false, facilities: [], facilityMarkers: [], shortlist: [], scene: { yaw: -.55, zoom: 1, weather: null } };
+const state = { hide: new Set(), map: null, layers: null, data: null, btLoaded: false, loading: false, facilities: [], facilityMarkers: [], shortlist: [], scene: { yaw: -.55, zoom: 1, weather: null } };
 const BANDS = [[30,"#00a651"],[60,"#8cc63f"],[90,"#f2c200"],[120,"#f08a00"],[250,"#d7261e"],[300,"#7e0023"]];
 const DEC_CLASS = { "GO": "GO", "CAUTION": "CAUTION", "NO-GO": "NOGO" };
 
@@ -65,9 +65,9 @@ function render(data) {
     const wh = r.without_hide;
     const delta = wh ? `<p class="delta">Without hiding: ${wh.median.toFixed(0)} (${wh.p10.toFixed(0)}–${wh.p90.toFixed(0)}), ${esc(wh.decision)}. Hiding moved the median by ${(r.pm25.median - wh.median >= 0 ? "+" : "") + (r.pm25.median - wh.median).toFixed(0)} and the interval width by ${((r.pm25.p90 - r.pm25.p10) - (wh.p90 - wh.p10) >= 0 ? "+" : "") + ((r.pm25.p90 - r.pm25.p10) - (wh.p90 - wh.p10)).toFixed(0)}.</p>` : "";
     const worst = r.worst_slot ? `<p class="delta"><b>Worst slot:</b> ${esc(fmtSlot(r.worst_slot.slot))} · <b>${esc(r.worst_slot.decision)}</b> · median ${r.worst_slot.pm25.median.toFixed(0)} µg/m³</p>` : "";
-    li.innerHTML = `<div class="r1"><span class="rank">${r.rank}</span><span><span class="gname">${esc(r.ground_name)}</span><br><span class="slot">Latest: ${esc(fmtSlot(r.slot))} &middot; ${esc(r.category)}</span></span>
+    li.innerHTML = `<div class="r1"><span class="rank">${r.rank}</span><span><span class="gname">${esc(r.ground_name)}</span><br><span class="slot">Latest forecast slot: ${esc(fmtSlot(r.slot))} &middot; ${esc(r.category)}</span></span>
       <span class="chips"><span class="chip ${cls}">${esc(r.decision)}</span></span></div>
-      <div class="num">${r.pm25.median.toFixed(0)} <small>ug/m3, 80% range ${r.pm25.p10.toFixed(0)} to ${r.pm25.p90.toFixed(0)}</small></div>
+      <div class="num">${r.pm25.median.toFixed(0)} <small>estimated PM2.5 median (?g/m?); 80% range ${r.pm25.p10.toFixed(0)} to ${r.pm25.p90.toFixed(0)}</small></div>
       ${rangeBar(r.pm25)}<p class="sent">${esc(r.sentence)}</p>${worst}${delta}
       <button class="hide" aria-pressed="${hid}" data-g="${esc(r.ground_id)}">${hid ? "Showing without the nearest station" : "Hide the nearest station"}</button>`;
     li.addEventListener("mouseenter", () => focusGround(r.ground_id, true));
@@ -76,7 +76,7 @@ function render(data) {
   }
   if (!rows.length) ol.innerHTML = "<li class='row'>No slot falls inside the forecast window for this time.</li>";
   ol.querySelectorAll("button.hide").forEach((b) => b.addEventListener("click", () => {
-    const g = b.dataset.g; state.hide.has(g) ? state.hide.delete(g) : state.hide.add(g); load();
+    const g = b.dataset.g; state.hide.has(g) ? state.hide.delete(g) : state.hide.add(g); liveMode();
   }));
   drawMap(state.data);
   filterFacilities();
@@ -106,7 +106,7 @@ function drawMap(data) {
     const icon = L.divIcon({ className: "", html: `<div class="sq" style="background:${col}">${esc(b ? b.rank : "-")}</div>`, iconSize: [22, 22] });
     const mk = L.marker([g.lat, g.lon], { icon, title: g.name }).addTo(state.layers);
     const route=`https://www.google.com/maps/dir/?api=1&destination=${g.lat},${g.lon}`;
-    mk.bindPopup(`<b>${esc(g.name)}</b>${b ? `<br>Latest slot: ${esc(b.slot.name)} ${esc(b.slot.date)}<br><strong>${esc(b.decision)} · ${b.pm25.median.toFixed(0)} µg/m³</strong>` : ""}<br><a href="${route}" target="_blank" rel="noopener">Directions</a>`);
+    mk.bindPopup(`<b>${esc(g.name)}</b>${b ? `<br>Latest forecast slot: ${esc(b.slot.name)} ${esc(b.slot.date)}<br><strong>${esc(b.decision)} · estimated PM2.5 median ${b.pm25.median.toFixed(0)} ?g/m?</strong>` : ""}<br><a href="${route}" target="_blank" rel="noopener">Directions</a>`);
     mk.on("click", () => openGround(g, b));
     pts.push([g.lat, g.lon]);
   }
@@ -123,23 +123,21 @@ function drawMap(data) {
   if (pts.length && !state.fitted) { state.map.fitBounds(pts, { padding: [24, 24] }); state.fitted = true; }
 }
 function distanceKm(a,b,c,d) { const x=(a-c)*111, y=(b-d)*98; return Math.hypot(x,y); }
-function facilityVisible(f) { const q=$("#facility-search").value.trim().toLowerCase(), kind=$("#facility-kind").value;
-  if (kind === "verified") return false;
-  if (kind !== "all" && f.kind !== kind) return false;
+function facilityVisible(f) { const q=$("#facility-search").value.trim().toLowerCase();
   if (/shop|store|retail|tent house/i.test(f.name)) return false;
   return !q || `${f.display_name||f.name} ${f.name} ${f.kind}`.toLowerCase().includes(q);
 }
 function filterFacilities() {
-  const q=$("#facility-search").value.trim().toLowerCase(), kind=$("#facility-kind").value;
-  const verified=state.shortlist.filter(g=>!q||`${g.name} ${g.campus||""} ${g.city||""}`.toLowerCase().includes(q));
-  const visible=kind==="verified"?[]:state.facilities.filter(facilityVisible);
-  $("#facility-count").textContent=`${kind==="verified"?verified.length:visible.length+state.shortlist.length} locations`;
+  const q=$("#facility-search").value.trim().toLowerCase();
+  const visible=state.facilities.filter(facilityVisible);
+  const curated=state.shortlist.filter(g=>!q||`${g.name} ${g.campus||""} ${g.city||""}`.toLowerCase().includes(q));
+  $("#facility-count").textContent=`${visible.length+state.shortlist.length} locations`;
   for (const f of state.facilities) if (f._marker) { if (visible.includes(f)) f._marker.addTo(state.layers); else state.layers.removeLayer(f._marker); }
-  const list=$("#facility-list"), curated=kind==="verified"?verified:state.shortlist.filter(g=>!q||`${g.name} ${g.campus||""} ${g.city||""}`.toLowerCase().includes(q));
-  const rows=[...curated.map(g=>`<li><button type="button" data-ground="${esc(g.ground_id)}"><b>${esc(g.name)}</b><span>${esc(g.city||"")}</span></button></li>`),...visible.slice(0,80).map(f=>`<li><button type="button" data-fid="${esc(f.id)}"><b>${esc(f.display_name||f.name)}</b><span>${f.kind==="cricket"?"Cricket ground":"Park or playground"} · <a href="${esc(f.source)}" target="_blank" rel="noopener">Map source</a></span></button></li>`)].sort((a,b)=>a.localeCompare(b));
-  if(list) list.innerHTML=rows.join("")+(visible.length>80?`<li class="list-note">Showing first 80 mapped listings; narrow your search to see more.</li>`:"");
-  list?.querySelectorAll("button[data-ground]").forEach(b=>b.addEventListener("click",()=>{const g=state.shortlist.find(x=>x.ground_id===b.dataset.ground);if(g){state.map.setView([g.lat,g.lon],15);openGround(g,state.data?.rows?.find(x=>x.ground_id===g.ground_id));}}));
-  list?.querySelectorAll("button[data-fid]").forEach(b=>b.addEventListener("click",()=>{const f=state.facilities.find(x=>x.id===b.dataset.fid);if(f){state.map.setView([f.lat,f.lon],15);openGround(f,null);}}));
+  const list=$("#facility-list"); list.hidden=!q;
+  const rows=[...curated.map(g=>`<li><button type="button" data-ground="${esc(g.ground_id)}"><b>${esc(g.name)}</b><span>${esc(g.city||"")}</span></button></li>`),...visible.slice(0,80).map(f=>`<li><button type="button" data-fid="${esc(f.id)}"><b>${esc(f.display_name||f.name)}</b><span>${f.kind==="cricket"?"Cricket ground":"Park or playground"} ? <a href="${esc(f.source)}" target="_blank" rel="noopener">Map source</a></span></button></li>`)].sort((a,b)=>a.localeCompare(b));
+  list.innerHTML=rows.join("")+(visible.length>80?"<li class=\"list-note\">Showing first 80 mapped listings; narrow your search to see more.</li>":"");
+  list.querySelectorAll("button[data-ground]").forEach(b=>b.addEventListener("click",()=>{const g=state.shortlist.find(x=>x.ground_id===b.dataset.ground);if(g){state.map.setView([g.lat,g.lon],15);openGround(g,state.data?.rows?.find(x=>x.ground_id===g.ground_id));}}));
+  list.querySelectorAll("button[data-fid]").forEach(b=>b.addEventListener("click",()=>{const f=state.facilities.find(x=>x.id===b.dataset.fid);if(f){state.map.setView([f.lat,f.lon],15);openGround(f,null);}}));
 }
 function openGround(g, best) {
   const dlg=$("#ground-view"); if (!dlg.open) dlg.showModal();
@@ -147,7 +145,11 @@ function openGround(g, best) {
   $("#ground-weather").textContent="Loading local weather and light…";
   const verdict=$("#ground-verdict");
   if(best){verdict.className=`ground-verdict ${DEC_CLASS[best.decision]||""}`;verdict.textContent=`${best.decision} · estimated PM2.5 median ${best.pm25.median.toFixed(0)} µg/m³ · 80% range ${best.pm25.p10.toFixed(0)}–${best.pm25.p90.toFixed(0)} µg/m³ · ${best.slot.name}, ${best.slot.date}`;}
-  else{verdict.className="ground-verdict";verdict.textContent="Air verdict: unavailable for this mapped location.";}
+  else {
+    const nearest=(state.data?.stations||[]).filter(s=>s.value!=null).map(s=>({...s,distance:distanceKm(g.lat,g.lon,s.lat,s.lon)})).sort((a,b)=>a.distance-b.distance)[0];
+    verdict.className="ground-verdict";
+    verdict.textContent=nearest?`No model verdict for this location · nearest live monitor: ${nearest.name}, ${nearest.value} ?g/m? · ${nearest.distance.toFixed(1)} km away · reported ${nearest.reported}`:"No model verdict or recent monitor reading available for this location.";
+  }
   state.scene.weather=null; state.scene.ground=g; state.scene.pm=best?.pm25?.median ?? null;
   launch3D(g,null,state.scene.pm,0);
   const url=`https://api.open-meteo.com/v1/forecast?latitude=${g.lat}&longitude=${g.lon}&hourly=temperature_2m,relative_humidity_2m,precipitation,weather_code,cloud_cover,visibility,wind_speed_10m&daily=sunrise,sunset&timezone=Asia%2FKolkata&forecast_days=2`;
@@ -185,17 +187,6 @@ function drawScene(){const c=$("#ground-fallback"),box=c.getBoundingClientRect()
 function bindSceneControls(){$("#scene-close").onclick=()=>$("#ground-view").close();$("#ground-view").addEventListener("close",()=>window.CAWScene3D?.pause());window.addEventListener("resize",drawScene);}
 function focusGround(id, on) {
   document.querySelectorAll(`.row[data-ground="${id}"]`).forEach((e) => e.classList.toggle("focus", on));
-}
-
-async function load() {
-  const asof = $("#asof").value, moment = $("#moment").value;
-  if (moment === "__live" && !asof) return liveMode();
-  const params = { minutes: $("#minutes").value, hide_nearest: [...state.hide].join(",") };
-  if (asof) params.asof = asof; else if (moment) params.moment = moment;
-  $("#go").disabled = true;
-  try { render(await api("/api/recommend", params)); }
-  catch (e) { $("#advice").textContent = `Could not load: ${e.message}`; }
-  finally { $("#go").disabled = false; }
 }
 
 // ---------- backtest charts (plain SVG)
@@ -246,35 +237,21 @@ async function loadBacktest() {
 async function boot() {
   bindSceneControls();
   try { const r=await fetch("facilities.json"); if(!r.ok)throw new Error(String(r.status)); state.facilities=(await r.json()).facilities||[]; } catch(e) { $("#facility-count").textContent=`Facility map data unavailable (${e.message})`; }
-  $("#facility-search").addEventListener("input",filterFacilities); $("#facility-kind").addEventListener("change",filterFacilities);
-  try { state.meta = await api("/api/meta"); } catch (e) { $("#mode").textContent = "API unreachable"; $("#advice").textContent = e.message; return; }
-  const m = state.meta;
-  $("#synthetic").hidden = !m.synthetic;
-  $("#moment").innerHTML = m.moments.map((x) => `<option value="${esc(x.id)}" title="${esc(x.why)}">${esc(x.label)} (${esc(x.asof.slice(0, 16).replace("T", " "))})</option>`).join("")
-    + (m.live_available ? '<option value="__live">LIVE now</option>' : "");
-  if (m.live_available) $("#moment").value = "__live";
-  $("#minutes").innerHTML = m.minutes_options.map((x) => `<option value="${x}" ${x === 120 ? "selected" : ""}>${x} minutes</option>`).join("");
-  const w = m.snapshot_window; $("#asof").min = w[0].slice(0, 16); $("#asof").max = w[1].slice(0, 16);
-  $("#moment").addEventListener("change", () => { $("#asof").value = ""; if ($("#moment").value === "__live") liveMode(); else load(); });
-  $("#asof").addEventListener("change", load);
-  $("#minutes").addEventListener("change", load);
-  $("#go").addEventListener("click", load);
+  $("#facility-search").addEventListener("input",filterFacilities);
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
     document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", x === b));
     document.querySelectorAll(".tabpane").forEach((p) => (p.hidden = p.id !== b.dataset.tab));
     if (b.dataset.tab === "honest") loadBacktest(); else if (state.map) setTimeout(() => state.map.invalidateSize(), 50);
   }));
-  // The server ingests OpenAQ every five minutes. Refresh the live view on that cadence too.
-  window.setInterval(() => {
-    if ($("#moment").value === "__live" && !$("#go").disabled) liveMode();
-  }, 5 * 60 * 1000);
-  load();
+  window.setInterval(() => { if (!state.loading) liveMode(); }, 5 * 60 * 1000);
+  liveMode();
 }
 async function liveMode() {
-  $("#go").disabled = true;
-  try { render(await api("/api/recommend", { mode: "live", minutes: $("#minutes").value, hide_nearest: [...state.hide].join(",") })); }
+  if (state.loading) return;
+  state.loading = true;
+  try { render(await api("/api/recommend", { mode: "live", minutes: 120, hide_nearest: [...state.hide].join(",") })); }
   catch (e) { $("#advice").textContent = `Live mode failed: ${e.message}`; }
-  finally { $("#go").disabled = false; }
+  finally { state.loading = false; }
 }
 boot();
 })();

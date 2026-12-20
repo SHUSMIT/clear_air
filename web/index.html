@@ -22,27 +22,17 @@
 </nav>
 
 <main id="pick" class="tabpane">
-  <section class="controls" aria-label="Controls">
-    <label>Replay moment
-      <select id="moment"></select></label>
-    <label>Or any hour
-      <input id="asof" type="datetime-local" step="3600"></label>
-    <label>Session length
-      <select id="minutes"></select></label>
-    <button id="go" class="primary">Update</button>
-  </section>
   <p id="advice" class="advice" aria-live="polite"></p>
   <section class="facility-tools" aria-label="Location finder">
     <label>Find a location <input id="facility-search" type="search" placeholder="Search name or area"></label>
-    <label>Show <select id="facility-kind"><option value="all">All locations</option><option value="cricket">Cricket grounds</option><option value="playground">Parks and playgrounds</option><option value="verified">Recommended locations</option></select></label>
     <span id="facility-count" aria-live="polite"></span>
-    <ol id="facility-list" class="facility-list"></ol>
+    <ol id="facility-list" class="facility-list" hidden></ol>
   </section>
   <div class="split">
     <div id="map" role="img" aria-label="Map of grounds and stations"></div>
     <ol id="rows" class="rows"></ol>
   </div>
-  <p class="legend"><span class="sw" style="background:#00a651"></span>Good <span class="sw" style="background:#8cc63f"></span>Satisfactory <span class="sw" style="background:#f2c200"></span>Moderate <span class="sw" style="background:#f08a00"></span>Poor <span class="sw" style="background:#d7261e"></span>Very poor <span class="sw" style="background:#7e0023"></span>Severe &nbsp; Circles are stations (fainter = older reading, dashed = hidden). Squares are grounds, coloured by their best slot.</p>
+  <p class="legend"><span class="sw" style="background:#00a651"></span>Good <span class="sw" style="background:#8cc63f"></span>Satisfactory <span class="sw" style="background:#f2c200"></span>Moderate <span class="sw" style="background:#f08a00"></span>Poor <span class="sw" style="background:#d7261e"></span>Very poor <span class="sw" style="background:#7e0023"></span>Severe &nbsp; Circles are stations (fainter = older reading, dashed = hidden). Squares are grounds, coloured by their latest slot.</p>
 </main>
 
 <dialog id="ground-view" aria-labelledby="ground-title">
